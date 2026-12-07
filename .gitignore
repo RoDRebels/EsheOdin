@@ -1,0 +1,11 @@
+# Godot
+.godot/
+/android/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Test files
+cli_test.txt
+codex_test.txt

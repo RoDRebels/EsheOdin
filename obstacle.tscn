@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://ic77ty7q46a7"]
+
+[ext_resource type="Script" uid="uid://btttem6uuhs2r" path="res://obstacle.gd" id="1_sl1jc"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8vrlf"]
+size = Vector2(30, 30)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1vivr"]
+radius = 80.0
+
+[node name="Obstacle" type="Node2D" unique_id=1004707414]
+script = ExtResource("1_sl1jc")
+
+[node name="HitArea" type="Area2D" parent="." unique_id=1719667261]
+
+[node name="HitShape" type="CollisionShape2D" parent="HitArea" unique_id=1321556691]
+shape = SubResource("RectangleShape2D_8vrlf")
+
+[node name="PullArea" type="Area2D" parent="." unique_id=1481622292]
+
+[node name="PullShape" type="CollisionShape2D" parent="PullArea" unique_id=365105480]
+shape = SubResource("CircleShape2D_1vivr")
+
+[node name="Visual" type="ColorRect" parent="." unique_id=1167231048]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(1, 0, 0, 1)

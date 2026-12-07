@@ -1,0 +1,72 @@
+[gd_scene format=3 uid="uid://obc107hr655k"]
+
+[ext_resource type="Script" uid="uid://dx5x7imy5ptug" path="res://menu.gd" id="1_ouk20"]
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_lti8b"]
+load_path = "res://.godot/imported/menu2.png-999d9fb688d7840ebb0031154d91b272.ctex"
+
+[sub_resource type="LabelSettings" id="LabelSettings_8vrlf"]
+font_size = 72
+font_color = Color(1, 0.84313726, 0, 1)
+outline_size = 6
+
+[sub_resource type="LabelSettings" id="LabelSettings_1vivr"]
+font_size = 32
+
+[node name="Menu" type="CanvasLayer" unique_id=1624569247]
+script = ExtResource("1_ouk20")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1149003430]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("CompressedTexture2D_lti8b")
+stretch_mode = 6
+
+[node name="Overlay" type="ColorRect" parent="." unique_id=1814760676]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.5019608)
+
+[node name="CenterContainer" type="VBoxContainer" parent="." unique_id=1597703762]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 30
+
+[node name="TitleLabel" type="Label" parent="CenterContainer" unique_id=97721074]
+layout_mode = 2
+text = "JumpEscape"
+label_settings = SubResource("LabelSettings_8vrlf")
+horizontal_alignment = 1
+
+[node name="HighScoreLabel" type="Label" parent="CenterContainer" unique_id=179427209]
+layout_mode = 2
+text = "Рекорд: 0"
+label_settings = SubResource("LabelSettings_1vivr")
+horizontal_alignment = 1
+
+[node name="PlayButton" type="Button" parent="CenterContainer" unique_id=1696919175]
+custom_minimum_size = Vector2(300, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "ИГРАТЬ"
+
+[node name="ExitButton" type="Button" parent="CenterContainer" unique_id=1135409422]
+custom_minimum_size = Vector2(250, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "ВЫХОД"

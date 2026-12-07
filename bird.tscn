@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://b0lgse27134at"]
+
+[ext_resource type="Script" uid="uid://ddsmnsld7qfvg" path="res://bird.gd" id="1_crnqq"]
+[ext_resource type="Texture2D" uid="uid://c2xq7gknjib3j" path="res://bird.png" id="1_g5k2s"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1vivr"]
+size = Vector2(60, 40)
+
+[node name="Bird" type="Area2D" unique_id=1203154849]
+script = ExtResource("1_crnqq")
+
+[node name="HitShape" type="CollisionShape2D" parent="." unique_id=1252013304]
+shape = SubResource("RectangleShape2D_1vivr")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=170161720]
+scale = Vector2(0.045, 0.045)
+texture = ExtResource("1_g5k2s")

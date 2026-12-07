@@ -1,0 +1,116 @@
+[gd_scene format=3 uid="uid://b3wdlrh86wxm5"]
+
+[ext_resource type="Script" uid="uid://ccvnne1j5ow26" path="res://ui.gd" id="1_fyqef"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_1vivr"]
+font_size = 64
+font_color = Color(0.84579945, 0.15187627, 0.2349289, 1)
+outline_size = 4
+outline_color = Color(0, 0, 0, 1)
+
+[node name="UI" type="CanvasLayer" unique_id=1325349221]
+script = ExtResource("1_fyqef")
+
+[node name="ScoreLabel" type="Label" parent="." unique_id=3133499]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -35.0
+offset_right = 35.0
+offset_bottom = 23.0
+grow_horizontal = 2
+text = "\"Счёт: 0\""
+
+[node name="GameOverPanel" type="ColorRect" parent="." unique_id=673750592]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.7058824)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="GameOverPanel" unique_id=625375179]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 30
+
+[node name="GameOverLabel" type="Label" parent="GameOverPanel/VBoxContainer" unique_id=744002548]
+layout_mode = 2
+text = "ИГРА ОКОНЧЕНА
+
+"
+label_settings = SubResource("LabelSettings_1vivr")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FinalScoreLabel" type="Label" parent="GameOverPanel/VBoxContainer" unique_id=258529691]
+layout_mode = 2
+text = "\"Счёт: 0\\nРекорд: 0\""
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="GameOverPanel/VBoxContainer" unique_id=530064960]
+layout_mode = 2
+text = "Заново"
+
+[node name="MenuButton" type="Button" parent="." unique_id=523161291]
+modulate = Color(1, 1, 1, 0.7058824)
+custom_minimum_size = Vector2(60, 50)
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -8.0
+offset_bottom = 8.0
+grow_horizontal = 0
+theme_override_colors/font_hover_color = Color(1, 0.84313726, 0, 1)
+text = "Меню"
+
+[node name="PauseOverlay" type="ColorRect" parent="." unique_id=765358018]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.5019608)
+
+[node name="PauseMenu" type="VBoxContainer" parent="PauseOverlay" unique_id=1327783230]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 30
+
+[node name="ResumeButton" type="Button" parent="PauseOverlay/PauseMenu" unique_id=87086436]
+custom_minimum_size = Vector2(300, 70)
+layout_mode = 2
+text = "ПРОДОЛЖИТЬ
+"
+
+[node name="CasualModeButton" type="Button" parent="PauseOverlay/PauseMenu" unique_id=1742959857]
+custom_minimum_size = Vector2(300, 70)
+layout_mode = 2
+text = "КАЗУАЛЬНЫЙ РЕЖИМ"
+
+[node name="MainMenuButton" type="Button" parent="PauseOverlay/PauseMenu" unique_id=823985702]
+custom_minimum_size = Vector2(300, 70)
+layout_mode = 2
+text = "ГЛАВНОЕ МЕНЮ"
