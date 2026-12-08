@@ -5,8 +5,7 @@ extends Node2D
 @onready var platform_container = $PlatformContainer
 @onready var camera = $Camera2D
 @onready var ui = $UI
-@onready var background_sprite = $Background
-@onready var background_color = $BackgroundColor
+@onready var background_renderer = $Background
 
 # --- ПЛАТФОРМЫ ---
 const PLATFORM_SCENE = preload("res://platform.tscn")
@@ -23,42 +22,30 @@ const MOVING_RANGE_MAX = 120.0
 
 # --- ПРЕПЯТСТВИЯ ---
 const OBSTACLE_SCENE = preload("res://obstacle.tscn")
-const OBSTACLE_SPAWN_SCORE = 200
-const OBSTACLE_END_SCORE = 2000
+const OBSTACLE_SPAWN_SCORE = 4800
 const OBSTACLE_CHANCE = 0.15
 
 # --- ПТИЦЫ ---
 const BIRD_SCENE = preload("res://bird.tscn")
-const BIRD_SPAWN_SCORE = 800
-const BIRD_END_SCORE = 2500
+const BIRD_SPAWN_SCORE = 1200
+const BIRD_END_SCORE = 2400
 const BIRD_CHANCE = 0.12
 const BIRD_SPEED_MIN = 150.0
 const BIRD_SPEED_MAX = 300.0
 
-# --- ФОН ---
-const BG_FULL = preload("res://bg_full.png")
-
-# Базовая ширина фона: исходная ширина + 200 пикселей.
-const BG_MAX_WIDTH_INCREASE = 200.0
+# --- КОСМОС ---
+const METEOR_SCENE = preload("res://meteor.tscn")
+const COSMOS_START_SCORE = 3600
+const COSMOS_END_SCORE = 4800
+const METEOR_INTERVAL_MIN = 1.6
+const METEOR_INTERVAL_MAX = 2.8
+const COSMOS_MIN_HORIZONTAL_GAP = 150.0
 
 # Расстояние подъёма для одного очка
 const SCORE_DISTANCE_PER_POINT = 9.5
 
-# Порядок снизу вверх: офис -> город -> небо -> космос -> чёрная дыра.
-# Строки указаны сверху bg_full.png: название, начало счёта, конец, верх, низ.
-const LOCATIONS = [
-	["Офис", 0.0, 1200.0, 3220.0, 4076.0],
-	["Город", 1200.0, 2400.0, 2780.0, 3220.0],
-	["Небо", 2400.0, 3600.0, 1900.0, 2780.0],
-	["Космос", 3600.0, 4800.0, 850.0, 1900.0],
-	["Чёрная дыра", 4800.0, 6000.0, 0.0, 850.0]
-]
-
-const LOCATION_TRANSITION_SCORE = 120.0
-const LOCATION_ZOOM_FACTOR = 1.25
-
 # --- ПРУЖИНЫ ---
-const SPRING_CHANCE = 0.02
+const SPRING_CHANCE = 0.05
 
 # --- ПЕРЕМЕННЫЕ ---
 var last_platform_y = 0.0
@@ -71,52 +58,26 @@ var start_player_y = 0.0
 var view_width = 720.0
 var view_height = 1280.0
 var last_view_size = Vector2.ZERO
-
-var bg_tex_size = Vector2(420.0, 4076.0)
-var bg_anchors = []
-var bg_inited = false
-var next_background_sprite: Sprite2D
-var bg_width_scale = 1.0
-
+var last_platform_x = 360.0
+var meteor_spawn_timer = 0.0
+var city_birds_cleared = false
+var cosmic_meteors_cleared = false
 
 func _ready():
 	_update_view_size()
 
 	RenderingServer.set_default_clear_color(Color("#0a0a15"))
 
-	if background_color:
-		background_color.visible = false
-
 	load_high_score()
 
 	camera.make_current()
 	camera.position.x = view_width / 2.0
 
-	if background_sprite:
-		background_sprite.texture = BG_FULL
-		background_sprite.centered = true
-		background_sprite.region_enabled = false
-		background_sprite.visible = true
-		background_sprite.modulate = Color(1, 1, 1, 1)
-		background_sprite.z_index = -10
-
-		bg_tex_size = background_sprite.texture.get_size()
-
-		_fit_background()
-		_build_bg_anchors()
-
-		next_background_sprite = Sprite2D.new()
-		next_background_sprite.name = "NextLocationBackground"
-		next_background_sprite.texture_filter = background_sprite.texture_filter
-		next_background_sprite.z_index = background_sprite.z_index
-		next_background_sprite.visible = false
-		add_child(next_background_sprite)
-
 	start_player_y = player.position.y
 
 	var start_screen_y = view_height * 0.88
 	camera.position.y = player.position.y + view_height / 2.0 - start_screen_y
-	update_background(0.0)
+	_update_procedural_background()
 
 	ui.pause_requested.connect(_on_pause_requested)
 	ui.resume_requested.connect(_on_resume_requested)
@@ -124,6 +85,7 @@ func _ready():
 
 	spawn_platform(player.position.x, player.position.y + 50, false)
 	last_platform_y = player.position.y + 50
+	last_platform_x = player.position.x
 
 	for i in range(15):
 		generate_next_platform()
@@ -161,8 +123,17 @@ func _process(delta):
 	if current_height > score:
 		score = current_height
 		ui.update_score(score)
+	player.set_space_boost(score >= COSMOS_START_SCORE)
 
-	update_background(delta)
+	if score >= BIRD_END_SCORE and not city_birds_cleared:
+		city_birds_cleared = true
+		_clear_group("city_birds")
+	if score >= COSMOS_END_SCORE and not cosmic_meteors_cleared:
+		cosmic_meteors_cleared = true
+		_clear_group("cosmic_meteors")
+	_update_meteor_spawning(delta)
+
+	_update_procedural_background()
 
 	# Генерация платформ
 	var top_visible_y = camera.position.y - 700
@@ -193,139 +164,26 @@ func _check_view_resize():
 	if vs != last_view_size and vs.x > 1 and vs.y > 1:
 		_update_view_size()
 
-		if background_sprite:
-			_fit_background()
-			_build_bg_anchors()
-
 		camera.position.x = view_width / 2.0
-		update_background(0.0)
+		_update_procedural_background()
 
 
-# --- НАСТРОЙКА РАЗМЕРА ФОНА ---
-func _fit_background():
-	# Сохраняем пропорции; короткие локации будут масштабированы по высоте.
-	var target_width = minf(
-		view_width,
-		bg_tex_size.x + BG_MAX_WIDTH_INCREASE
-	)
-
-	bg_width_scale = target_width / bg_tex_size.x
-
-
-# --- ЯКОРЯ ГРАНИЦ ЛОКАЦИЙ ---
-func _build_bg_anchors():
-	bg_anchors.clear()
-
-	for location in LOCATIONS:
-		var location_height = location[4] - location[3]
-		var fit_height_scale = view_height * LOCATION_ZOOM_FACTOR / location_height
-		var scale = maxf(bg_width_scale, fit_height_scale)
-		var visible_source_height = view_height / scale
-
-		# В каждой зоне остаётся запас для плавного вертикального движения.
-		bg_anchors.append([scale, visible_source_height])
-
-	bg_inited = true
-
-
-# --- ДВИЖЕНИЕ ФОНА ---
-func update_background(delta):
-	if not background_sprite or not next_background_sprite or not bg_inited:
-		return
-
-	var current_score = float(score)
-	var location_index = 0
-	for i in range(LOCATIONS.size()):
-		if current_score >= LOCATIONS[i][1]:
-			location_index = i
-	var location = LOCATIONS[location_index]
-	var location_start_score = location[1]
-	var location_end_score = location[2]
-	var transition_start_score = location_end_score - LOCATION_TRANSITION_SCORE
-	var is_transitioning = (
-		location_index < LOCATIONS.size() - 1
-		and current_score >= transition_start_score
-	)
-	var transition_progress = 0.0
-	if is_transitioning:
-		transition_progress = clampf(
-			(current_score - transition_start_score) / LOCATION_TRANSITION_SCORE,
-			0.0,
-			1.0
-		)
-		transition_progress = transition_progress * transition_progress * (3.0 - 2.0 * transition_progress)
-
-	var pan_end_score = transition_start_score if location_index < LOCATIONS.size() - 1 else location_end_score
-	var pan_progress = clampf(
-		(current_score - location_start_score) / maxf(1.0, pan_end_score - location_start_score),
-		0.0,
-		1.0
-	)
-	pan_progress = pan_progress * pan_progress * (3.0 - 2.0 * pan_progress)
-
-	var current_layout = bg_anchors[location_index]
-	var current_top = location[3]
-	var current_bottom = location[4]
-	var current_crop_height = current_layout[1]
-	var current_crop_y = lerpf(
-		current_bottom - current_crop_height,
-		current_top,
-		pan_progress
-	)
-	var current_screen_top = view_height * transition_progress if is_transitioning else 0.0
-	_set_location_sprite(
-		background_sprite,
-		location_index,
-		current_crop_y,
-		current_screen_top
-	)
-
-	if is_transitioning:
-		var next_index = location_index + 1
-		var next_location = LOCATIONS[next_index]
-		var next_layout = bg_anchors[next_index]
-		var next_crop_y = next_location[4] - next_layout[1]
-		var incoming_top = -view_height * (1.0 - transition_progress)
-		_set_location_sprite(
-			next_background_sprite,
-			next_index,
-			next_crop_y,
-			incoming_top
-		)
-	else:
-		next_background_sprite.visible = false
-
-
-func _set_location_sprite(sprite: Sprite2D, location_index: int, crop_y: float, screen_top: float):
-	var location = LOCATIONS[location_index]
-	var layout = bg_anchors[location_index]
-	var region_height = layout[1]
-	var max_crop_y = location[4] - region_height
-
-	sprite.texture = BG_FULL
-	sprite.centered = true
-	sprite.region_enabled = true
-	sprite.region_filter_clip_enabled = true
-	sprite.region_rect = Rect2(
-		0.0,
-		clampf(crop_y, location[3], max_crop_y),
-		bg_tex_size.x,
-		region_height
-	)
-	sprite.scale = Vector2.ONE * layout[0]
-	sprite.position = Vector2(
-		view_width / 2.0,
-		camera.position.y + screen_top
-	)
-	sprite.visible = true
+func _update_procedural_background():
+	if background_renderer:
+		background_renderer.update_view(score, camera.position, Vector2(view_width, view_height))
 
 
 # --- ГЕНЕРАЦИЯ ПЛАТФОРМ ---
 func generate_next_platform():
 	var gap = randf_range(MIN_PLATFORM_GAP, MAX_PLATFORM_GAP)
 	last_platform_y -= gap
+	var platform_score := int(maxf(
+		0.0,
+		(start_player_y - last_platform_y) / SCORE_DISTANCE_PER_POINT
+	))
 
-	var x_pos = randf_range(60.0, view_width - 60.0)
+	var x_pos = _choose_platform_x(platform_score)
+	last_platform_x = x_pos
 
 	var is_spring = randf() < SPRING_CHANCE
 	var is_break = false
@@ -350,15 +208,15 @@ func generate_next_platform():
 		platform.move_direction = 1.0 if randf() < 0.5 else -1.0
 
 	platform_container.add_child(platform)
-	platform.set_texture_by_score(score)
+	platform.set_texture_by_score(platform_score)
 
 	platforms_generated += 1
 
 	if not is_spring:
-		if score >= OBSTACLE_SPAWN_SCORE and score < OBSTACLE_END_SCORE and randf() < OBSTACLE_CHANCE:
+		if platform_score >= OBSTACLE_SPAWN_SCORE and randf() < OBSTACLE_CHANCE:
 			spawn_obstacle(Vector2(x_pos, last_platform_y), 80.0)
 
-		if score >= BIRD_SPAWN_SCORE and score < BIRD_END_SCORE and randf() < BIRD_CHANCE:
+		if platform_score >= BIRD_SPAWN_SCORE and platform_score < BIRD_END_SCORE and randf() < BIRD_CHANCE:
 			spawn_bird()
 
 	cleanup_old_platforms()
@@ -394,7 +252,13 @@ func spawn_obstacle(platform_position: Vector2, platform_width: float):
 func spawn_bird():
 	var bird = BIRD_SCENE.instantiate()
 
-	var bird_y = camera.position.y + randf_range(-300.0, 300.0)
+	var city_top_y = start_player_y - BIRD_END_SCORE * SCORE_DISTANCE_PER_POINT
+	var city_bottom_y = start_player_y - BIRD_SPAWN_SCORE * SCORE_DISTANCE_PER_POINT
+	var bird_y = clampf(
+		camera.position.y + randf_range(-300.0, 300.0),
+		city_top_y,
+		city_bottom_y
+	)
 
 	bird.position.y = bird_y
 	bird.speed = randf_range(BIRD_SPEED_MIN, BIRD_SPEED_MAX)
@@ -403,12 +267,64 @@ func spawn_bird():
 	bird.bird_hit.connect(_on_bird_hit)
 
 
+func _update_meteor_spawning(delta: float) -> void:
+	if score < COSMOS_START_SCORE or score >= COSMOS_END_SCORE:
+		meteor_spawn_timer = 0.0
+		return
+
+	meteor_spawn_timer -= delta
+	if meteor_spawn_timer <= 0.0:
+		spawn_meteor()
+		meteor_spawn_timer = randf_range(METEOR_INTERVAL_MIN, METEOR_INTERVAL_MAX)
+
+
+func spawn_meteor() -> void:
+	var meteor = METEOR_SCENE.instantiate()
+	var direction := 1.0 if randf() < 0.5 else -1.0
+	var spawn_x: float
+	if direction > 0.0:
+		spawn_x = randf_range(20.0, view_width * 0.35)
+	else:
+		spawn_x = randf_range(view_width * 0.65, view_width - 20.0)
+
+	meteor.position = Vector2(spawn_x, camera.position.y - view_height / 2.0 - 70.0)
+	var fall_speed := randf_range(300.0, 430.0)
+	meteor.velocity = Vector2(direction * fall_speed * 0.55, fall_speed)
+	meteor.rotation = meteor.velocity.angle()
+	platform_container.add_child(meteor)
+	meteor.meteor_hit.connect(_on_meteor_hit)
+
+
+func _choose_platform_x(platform_score: int) -> float:
+	if platform_score < COSMOS_START_SCORE or view_width <= 120.0:
+		return randf_range(60.0, view_width - 60.0)
+
+	var minimum_gap := minf(COSMOS_MIN_HORIZONTAL_GAP, view_width * 0.25)
+	for attempt in range(16):
+		var candidate := randf_range(60.0, view_width - 60.0)
+		var distance := absf(candidate - last_platform_x)
+		var wrapped_distance := minf(distance, view_width - distance)
+		if wrapped_distance >= minimum_gap:
+			return candidate
+	return randf_range(60.0, view_width - 60.0)
+
+
+func _clear_group(group_name: String) -> void:
+	for node in get_tree().get_nodes_in_group(group_name):
+		node.queue_free()
+
+
 func _on_obstacle_hit():
 	if not is_game_over:
 		game_over()
 
 
 func _on_bird_hit():
+	if not is_game_over:
+		game_over()
+
+
+func _on_meteor_hit():
 	if not is_game_over:
 		game_over()
 

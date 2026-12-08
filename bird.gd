@@ -6,6 +6,7 @@ signal bird_hit
 var direction = 1
 
 func _ready():
+	add_to_group("city_birds")
 	body_entered.connect(_on_body_entered)
 	_setup_direction()
 

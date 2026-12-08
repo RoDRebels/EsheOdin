@@ -1,7 +1,8 @@
 extends CharacterBody2D
 
 const GRAVITY = 800.0
-const JUMP_FORCE = -500.0
+const JUMP_FORCE = -3000.0
+const SPACE_JUMP_FORCE_MULTIPLIER = 1.14
 const MOVE_SPEED = 500.0
 const USE_ACCELEROMETER = false
 
@@ -11,6 +12,7 @@ var last_direction = 0
 
 var casual_mode = false
 var temporary_casual_mode = false
+var space_boost_enabled = false
 
 func _ready():
 	texture_right = preload("res://player.png")
@@ -21,6 +23,10 @@ func _ready():
 
 func set_casual_mode(enabled: bool):
 	casual_mode = enabled
+
+
+func set_space_boost(enabled: bool) -> void:
+	space_boost_enabled = enabled
 
 func _physics_process(delta):
 	velocity.y += GRAVITY * delta
@@ -52,13 +58,14 @@ func _physics_process(delta):
 			var collider = collision.get_collider()
 			
 			if collider and collider.has_method("on_player_jump"):
+				var jump_force = JUMP_FORCE * (SPACE_JUMP_FORCE_MULTIPLIER if space_boost_enabled else 1.0)
 				if collider.is_spring:
-					velocity.y = JUMP_FORCE * 2.5
+					velocity.y = jump_force * 2.5
 					temporary_casual_mode = true
 					if collider.is_breakable:
 						collider.on_player_jump()
 				else:
-					velocity.y = JUMP_FORCE
+					velocity.y = jump_force
 					temporary_casual_mode = false
 					if collider.is_breakable:
 						collider.on_player_jump()

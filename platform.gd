@@ -16,6 +16,13 @@ var texture_break_1: Texture2D
 var texture_break_2: Texture2D
 var texture_spring_1: Texture2D
 var texture_spring_2: Texture2D
+var texture_sky: Texture2D
+var texture_space: Texture2D
+var texture_black_hole: Texture2D
+var texture_break_sky: Texture2D
+var texture_break_space: Texture2D
+var texture_break_black_hole: Texture2D
+var draw_spring_coil := false
 
 var broken = false
 
@@ -26,6 +33,12 @@ func _ready():
 	texture_break_2 = preload("res://platform_break_2.png")
 	texture_spring_1 = preload("res://spring_normal_1.png")
 	texture_spring_2 = preload("res://spring_normal_2.png")
+	texture_sky = preload("res://platform_sky.png")
+	texture_space = preload("res://platform_space.png")
+	texture_black_hole = preload("res://platform_black_hole.png")
+	texture_break_sky = preload("res://platform_break_sky.png")
+	texture_break_space = preload("res://platform_break_space.png")
+	texture_break_black_hole = preload("res://platform_break_black_hole.png")
 	
 	$Visual.modulate = Color(1, 1, 1, 1)
 	initial_x = position.x  # Запоминаем начальную позицию
@@ -47,25 +60,66 @@ func set_width(new_width: float):
 func set_texture_by_score(current_score: int):
 	var visual = $Visual
 	var sprite: Sprite2D = visual
+	draw_spring_coil = false
 	
 	if is_spring:
-		if current_score >= 800:
+		if current_score >= 4800:
+			sprite.texture = texture_black_hole
+			draw_spring_coil = true
+		elif current_score >= 3600:
+			sprite.texture = texture_space
+			draw_spring_coil = true
+		elif current_score >= 2400:
+			sprite.texture = texture_sky
+			draw_spring_coil = true
+		elif current_score >= 1200:
 			sprite.texture = texture_spring_2
 		else:
 			sprite.texture = texture_spring_1
 	elif is_breakable:
-		if current_score >= 400:
+		if current_score >= 4800:
+			sprite.texture = texture_break_black_hole
+		elif current_score >= 3600:
+			sprite.texture = texture_break_space
+		elif current_score >= 2400:
+			sprite.texture = texture_break_sky
+		elif current_score >= 1200:
 			sprite.texture = texture_break_2
 		else:
 			sprite.texture = texture_break_1
 	else:
-		if current_score >= 800:
+		if current_score >= 4800:
+			sprite.texture = texture_black_hole
+		elif current_score >= 3600:
+			sprite.texture = texture_space
+		elif current_score >= 2400:
+			sprite.texture = texture_sky
+		elif current_score >= 1200:
 			sprite.texture = texture_normal_2
 		else:
 			sprite.texture = texture_normal_1
 	
 	sprite.modulate = Color(1, 1, 1, 1)
+	queue_redraw()
 	_update_size()
+
+
+func _draw():
+	if not draw_spring_coil:
+		return
+	var coil_scale := platform_width / 80.0
+	for spring_x in [-20.0, 20.0]:
+		var points := PackedVector2Array([
+			Vector2(spring_x, 8) * coil_scale,
+			Vector2(spring_x - 8, 13) * coil_scale,
+			Vector2(spring_x + 8, 18) * coil_scale,
+			Vector2(spring_x - 8, 23) * coil_scale,
+			Vector2(spring_x + 8, 28) * coil_scale,
+			Vector2(spring_x, 33) * coil_scale
+		])
+		draw_polyline(points, Color("#302942"), 7.0 * coil_scale, false)
+		draw_polyline(points, Color("#c7c9e5"), 3.0 * coil_scale, false)
+		draw_rect(Rect2((spring_x - 10) * coil_scale, 33 * coil_scale, 20 * coil_scale, 4 * coil_scale), Color("#827c9e"))
 
 func _update_size():
 	var visual = $Visual

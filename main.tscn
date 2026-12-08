@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://b3wdlrh86wxm5" path="res://ui.tscn" id="1_0xm2m"]
 [ext_resource type="Script" uid="uid://bagl44cdn0vsd" path="res://main.gd" id="1_h2yge"]
 [ext_resource type="PackedScene" uid="uid://bh5uejro2v51w" path="res://player.tscn" id="2_h2yge"]
-[ext_resource type="Texture2D" uid="uid://dvpxgysiiijox" path="res://bg_full.png" id="4_1bvp3"]
+[ext_resource type="Script" path="res://procedural_background.gd" id="4_background"]
 
 [node name="Main" type="Node2D" unique_id=894365504]
 script = ExtResource("1_h2yge")
@@ -16,7 +16,8 @@ script = ExtResource("1_h2yge")
 
 [node name="UI" parent="." unique_id=1325349221 instance=ExtResource("1_0xm2m")]
 
-[node name="Background" type="Sprite2D" parent="." unique_id=1077035706]
+[node name="Background" type="Node2D" parent="." unique_id=1077035706]
 texture_filter = 1
 position = Vector2(360, 0)
-texture = ExtResource("4_1bvp3")
+z_index = -10
+script = ExtResource("4_background")

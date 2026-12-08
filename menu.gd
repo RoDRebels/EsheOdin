@@ -38,11 +38,9 @@ func animate_menu():
 	play_button.modulate.a = 0.0
 	exit_button.modulate.a = 0.0
 	high_score_label.modulate.a = 0.0
-	$CenterContainer/TitleLabel.modulate.a = 0.0
 	
 	# Плавное появление
 	tween.tween_interval(0.2)
 	tween.tween_property(play_button, "modulate:a", 1.0, 0.4)
 	tween.tween_property(exit_button, "modulate:a", 1.0, 0.4)
 	tween.tween_property(high_score_label, "modulate:a", 1.0, 0.4)
-	tween.tween_property($CenterContainer/TitleLabel, "modulate:a", 1.0, 0.4)
