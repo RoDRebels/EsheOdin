@@ -38,25 +38,24 @@ const BIRD_SPEED_MAX = 300.0
 # --- ФОН ---
 const BG_FULL = preload("res://bg_full.png")
 
-# Максимальная ширина фона: исходная ширина + 200 пикселей
+# Базовая ширина фона: исходная ширина + 200 пикселей.
 const BG_MAX_WIDTH_INCREASE = 200.0
-
-# Растягивание только по высоте
-const BG_VERTICAL_STRETCH = 8.25
 
 # Расстояние подъёма для одного очка
 const SCORE_DISTANCE_PER_POINT = 9.5
 
-# --- ГРАНИЦЫ ЛОКАЦИЙ ---
-const ZONE_BOUNDARIES = [
-	[1200.0, 3587.0],
-	[2400.0, 2975.0],
-	[3600.0, 1834.0],
-	[4800.0, 856.0]
+# Порядок снизу вверх: офис -> город -> небо -> космос -> чёрная дыра.
+# Строки указаны сверху bg_full.png: название, начало счёта, конец, верх, низ.
+const LOCATIONS = [
+	["Офис", 0.0, 1200.0, 3220.0, 4076.0],
+	["Город", 1200.0, 2400.0, 2780.0, 3220.0],
+	["Небо", 2400.0, 3600.0, 1900.0, 2780.0],
+	["Космос", 3600.0, 4800.0, 850.0, 1900.0],
+	["Чёрная дыра", 4800.0, 6000.0, 0.0, 850.0]
 ]
 
-const BG_END_SCORE = 4800.0
-const BOUNDARY_SCREEN_POS = 0.72
+const LOCATION_TRANSITION_SCORE = 120.0
+const LOCATION_ZOOM_FACTOR = 1.25
 
 # --- ПРУЖИНЫ ---
 const SPRING_CHANCE = 0.02
@@ -75,8 +74,9 @@ var last_view_size = Vector2.ZERO
 
 var bg_tex_size = Vector2(420.0, 4076.0)
 var bg_anchors = []
-var bg_ytop = 0.0
 var bg_inited = false
+var next_background_sprite: Sprite2D
+var bg_width_scale = 1.0
 
 
 func _ready():
@@ -105,10 +105,18 @@ func _ready():
 		_fit_background()
 		_build_bg_anchors()
 
+		next_background_sprite = Sprite2D.new()
+		next_background_sprite.name = "NextLocationBackground"
+		next_background_sprite.texture_filter = background_sprite.texture_filter
+		next_background_sprite.z_index = background_sprite.z_index
+		next_background_sprite.visible = false
+		add_child(next_background_sprite)
+
 	start_player_y = player.position.y
 
 	var start_screen_y = view_height * 0.88
 	camera.position.y = player.position.y + view_height / 2.0 - start_screen_y
+	update_background(0.0)
 
 	ui.pause_requested.connect(_on_pause_requested)
 	ui.resume_requested.connect(_on_resume_requested)
@@ -190,93 +198,126 @@ func _check_view_resize():
 			_build_bg_anchors()
 
 		camera.position.x = view_width / 2.0
+		update_background(0.0)
 
 
 # --- НАСТРОЙКА РАЗМЕРА ФОНА ---
 func _fit_background():
-	# Ширина увеличивается максимум на 200 пикселей
+	# Сохраняем пропорции; короткие локации будут масштабированы по высоте.
 	var target_width = minf(
 		view_width,
 		bg_tex_size.x + BG_MAX_WIDTH_INCREASE
 	)
 
-	var scale_x = target_width / bg_tex_size.x
-
-	# По горизонтали используется обычный масштаб,
-	# по вертикали изображение растягивается отдельно
-	var scale_y = scale_x * BG_VERTICAL_STRETCH
-
-	background_sprite.scale = Vector2(scale_x, scale_y)
+	bg_width_scale = target_width / bg_tex_size.x
 
 
 # --- ЯКОРЯ ГРАНИЦ ЛОКАЦИЙ ---
 func _build_bg_anchors():
 	bg_anchors.clear()
 
-	var scale_y = background_sprite.scale.y
-	var img_h = bg_tex_size.y * scale_y
+	for location in LOCATIONS:
+		var location_height = location[4] - location[3]
+		var fit_height_scale = view_height * LOCATION_ZOOM_FACTOR / location_height
+		var scale = maxf(bg_width_scale, fit_height_scale)
+		var visible_source_height = view_height / scale
 
-	# Начальная позиция: низ изображения у низа экрана
-	bg_anchors.append([0.0, view_height - img_h])
+		# В каждой зоне остаётся запас для плавного вертикального движения.
+		bg_anchors.append([scale, visible_source_height])
 
-	# Границы всех локаций
-	for b in ZONE_BOUNDARIES:
-		var row_scaled = b[1] * scale_y
-		var screen_y = view_height * BOUNDARY_SCREEN_POS - row_scaled
-
-		bg_anchors.append([b[0], screen_y])
-
-	# Финальная позиция фона
-	var final_y = view_height - 856.0 * scale_y
-	bg_anchors.append([BG_END_SCORE, final_y])
-
-	bg_ytop = bg_anchors[0][1]
 	bg_inited = true
 
 
 # --- ДВИЖЕНИЕ ФОНА ---
 func update_background(delta):
-	if not background_sprite or not bg_inited:
+	if not background_sprite or not next_background_sprite or not bg_inited:
 		return
 
-	var img_h = bg_tex_size.y * background_sprite.scale.y
+	var current_score = float(score)
+	var location_index = 0
+	for i in range(LOCATIONS.size()):
+		if current_score >= LOCATIONS[i][1]:
+			location_index = i
+	var location = LOCATIONS[location_index]
+	var location_start_score = location[1]
+	var location_end_score = location[2]
+	var transition_start_score = location_end_score - LOCATION_TRANSITION_SCORE
+	var is_transitioning = (
+		location_index < LOCATIONS.size() - 1
+		and current_score >= transition_start_score
+	)
+	var transition_progress = 0.0
+	if is_transitioning:
+		transition_progress = clampf(
+			(current_score - transition_start_score) / LOCATION_TRANSITION_SCORE,
+			0.0,
+			1.0
+		)
+		transition_progress = transition_progress * transition_progress * (3.0 - 2.0 * transition_progress)
 
-	var current_score = minf(float(score), BG_END_SCORE)
+	var pan_end_score = transition_start_score if location_index < LOCATIONS.size() - 1 else location_end_score
+	var pan_progress = clampf(
+		(current_score - location_start_score) / maxf(1.0, pan_end_score - location_start_score),
+		0.0,
+		1.0
+	)
+	pan_progress = pan_progress * pan_progress * (3.0 - 2.0 * pan_progress)
 
-	var target = bg_anchors[bg_anchors.size() - 1][1]
-
-	for i in range(bg_anchors.size() - 1):
-		var a = bg_anchors[i]
-		var b = bg_anchors[i + 1]
-
-		if current_score <= b[0]:
-			var t = 0.0
-
-			if b[0] > a[0]:
-				t = clampf(
-					(current_score - a[0]) / (b[0] - a[0]),
-					0.0,
-					1.0
-				)
-
-			t = t * t * (3.0 - 2.0 * t)
-			target = lerpf(a[1], b[1], t)
-			break
-
-	bg_ytop = lerpf(
-		bg_ytop,
-		target,
-		1.0 - exp(-5.0 * delta)
+	var current_layout = bg_anchors[location_index]
+	var current_top = location[3]
+	var current_bottom = location[4]
+	var current_crop_height = current_layout[1]
+	var current_crop_y = lerpf(
+		current_bottom - current_crop_height,
+		current_top,
+		pan_progress
+	)
+	var current_screen_top = view_height * transition_progress if is_transitioning else 0.0
+	_set_location_sprite(
+		background_sprite,
+		location_index,
+		current_crop_y,
+		current_screen_top
 	)
 
-	background_sprite.position.x = view_width / 2.0
+	if is_transitioning:
+		var next_index = location_index + 1
+		var next_location = LOCATIONS[next_index]
+		var next_layout = bg_anchors[next_index]
+		var next_crop_y = next_location[4] - next_layout[1]
+		var incoming_top = -view_height * (1.0 - transition_progress)
+		_set_location_sprite(
+			next_background_sprite,
+			next_index,
+			next_crop_y,
+			incoming_top
+		)
+	else:
+		next_background_sprite.visible = false
 
-	background_sprite.position.y = (
-		camera.position.y
-		- view_height / 2.0
-		+ bg_ytop
-		+ img_h / 2.0
+
+func _set_location_sprite(sprite: Sprite2D, location_index: int, crop_y: float, screen_top: float):
+	var location = LOCATIONS[location_index]
+	var layout = bg_anchors[location_index]
+	var region_height = layout[1]
+	var max_crop_y = location[4] - region_height
+
+	sprite.texture = BG_FULL
+	sprite.centered = true
+	sprite.region_enabled = true
+	sprite.region_filter_clip_enabled = true
+	sprite.region_rect = Rect2(
+		0.0,
+		clampf(crop_y, location[3], max_crop_y),
+		bg_tex_size.x,
+		region_height
 	)
+	sprite.scale = Vector2.ONE * layout[0]
+	sprite.position = Vector2(
+		view_width / 2.0,
+		camera.position.y + screen_top
+	)
+	sprite.visible = true
 
 
 # --- ГЕНЕРАЦИЯ ПЛАТФОРМ ---

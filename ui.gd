@@ -91,6 +91,7 @@ func _on_resume_pressed():
 
 func _on_main_menu_pressed():
 	get_tree().paused = false
+	main_menu_requested.emit()
 	get_tree().change_scene_to_file("res://menu.tscn")
 
 func _on_casual_mode_pressed():
